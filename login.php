@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <button type="submit">Log In</button>
     </form>
     <p>Are you a banker? <a href="banker_login.php">Banker Portal Login</a></p>
-    <p>New to Our Bank? Register here: <a href="register.php">Banker Portal Login</a></p>
+    <p>New to Our Bank? Register here: <a href="register.php">REGISTER HERE</a></p>
 
 </body>
 </html>
