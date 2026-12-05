@@ -1,3 +1,3 @@
 # bank
 
-http://localhost/bank/bank/login.php
+http://localhost/bank/bank
