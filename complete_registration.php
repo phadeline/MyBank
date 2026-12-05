@@ -4,6 +4,14 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 session_start();
+
+if (isset($_GET['logout'])) {
+    $_SESSION = [];
+    session_destroy();
+    header('Location: banker_login.php');
+    exit;
+}
+
 require 'db.php';
 
 // Restrict to logged-in bankers only
@@ -102,6 +110,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['customer_ssn'])) {
 $pendingList = $pdo->query('SELECT * FROM pending_customers ORDER BY submitted_at ASC')->fetchAll();
 $branches    = $pdo->query('SELECT Branch_ID FROM BRANCH ORDER BY Branch_ID ASC')->fetchAll();
 $bankers     = $pdo->query('SELECT SSN, Branch_ID, email FROM Bank_Employee ORDER BY SSN ASC')->fetchAll();
+
+// 2. Load pending customers, branches, and bankers
+$pendingList = $pdo->query('SELECT * FROM pending_customers ORDER BY submitted_at ASC')->fetchAll();
+$branches    = $pdo->query('SELECT Branch_ID FROM BRANCH ORDER BY Branch_ID ASC')->fetchAll();
+$bankers     = $pdo->query('SELECT SSN, Branch_ID, email FROM Bank_Employee ORDER BY SSN ASC')->fetchAll();
+
+// 3. Load all active customer accounts
+$allAccountsSql = '
+    SELECT 
+        a.Account_No,
+        a.Account_Type,
+        a.Amount,
+        a.Fixed_Rate,
+        a.Overdraft,
+        a.Loan_Amount,
+        a.Loan_Repayment,
+        c.Customer_SSN,
+        c.First_Name,
+        c.L_Name,
+        c.EMAIL AS Customer_Email,
+        c.Branch_ID,
+        c.Banker_SSN
+    FROM ACCOUNT a
+    JOIN Customers c ON a.Account_SSN = c.Customer_SSN
+    ORDER BY a.Account_No ASC
+';
+$allAccounts = $pdo->query($allAccountsSql)->fetchAll();
+
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -113,80 +149,72 @@ $bankers     = $pdo->query('SELECT SSN, Branch_ID, email FROM Bank_Employee ORDE
 </head>
 <body>
     <div class="card card-wide banker-theme" style="max-width: 1150px;">
+                <hr style="margin: 32px 0; border: 0; border-top: 1px solid #e2e8f0;">
+
         <div class="top-bar">
             <div>
-                <h2>Pending Registrations</h2>
-                <p class="subtitle" style="margin-bottom:0;">Assign a branch, banker, and initial account to activate customer profiles</p>
-            </div>
-            <div>
-                <span class="badge">Banker SSN: <?= htmlspecialchars($_SESSION['banker_ssn']) ?></span>
-                <a href="logout.php" class="btn btn-sm" style="margin-left: 8px; background:#64748b;">Logout</a>
+                <h2>All Customer Accounts (<?= count($allAccounts) ?>)</h2>
+                <p class="subtitle" style="margin-bottom:0;">Overview of all active deposit and loan accounts across the bank</p>
             </div>
         </div>
 
-        <?php if (!empty($message)): ?>
-            <div class="alert <?= $isSuccess ? 'alert-success' : 'alert-error' ?>">
-                <?= $message ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if (empty($pendingList)): ?>
-            <p class="subtitle" style="text-align:center; padding: 30px 0;">No pending customer registrations right now.</p>
+        <?php if (empty($allAccounts)): ?>
+            <p class="subtitle" style="text-align:center; padding: 30px 0;">No active accounts found.</p>
         <?php else: ?>
             <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
-                            <th>SSN</th>
-                            <th>Customer Name</th>
-                            <th>Address</th>
-                            <th>Email</th>
-                            <th>Assign Branch, Banker &amp; Opening Account</th>
+                            <th>Account #</th>
+                            <th>Type</th>
+                            <th>Customer</th>
+                            <th>Customer SSN</th>
+                            <th>Branch</th>
+                            <th>Assigned Banker</th>
+                            <th>Balance / Loan</th>
+                            <th>Terms</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($pendingList as $cust): ?>
+                        <?php foreach ($allAccounts as $acc): ?>
+                            <?php $isLoan = strtoupper($acc['Account_Type']) === 'LOAN'; ?>
                             <tr>
-                                <td><strong><?= htmlspecialchars($cust['Customer_SSN']) ?></strong></td>
-                                <td><?= htmlspecialchars($cust['First_Name'] . ' ' . ($cust['M_name'] ? $cust['M_name'] . ' ' : '') . $cust['L_Name']) ?></td>
-                                <td><?= htmlspecialchars($cust['Home_no'] . ' ' . $cust['Street_name'] . ', ' . $cust['city'] . ', ' . $cust['C_state']) ?></td>
-                                <td><?= htmlspecialchars($cust['EMAIL']) ?></td>
+                                <td><strong>#<?= htmlspecialchars($acc['Account_No']) ?></strong></td>
+                                <td><?= htmlspecialchars($acc['Account_Type']) ?></td>
                                 <td>
-                                    <form method="POST" class="inline-form" style="flex-wrap: wrap;">
-                                        <input type="hidden" name="customer_ssn" value="<?= htmlspecialchars($cust['Customer_SSN']) ?>">
-                                        
-                                        <select name="branch_id" required>
-                                            <option value="">-- Branch --</option>
-                                            <?php foreach ($branches as $branch): ?>
-                                                <?php $bSelected = ($branch['Branch_ID'] == $_SESSION['banker_branch_id']) ? 'selected' : ''; ?>
-                                                <option value="<?= htmlspecialchars($branch['Branch_ID']) ?>" <?= $bSelected ?>>
-                                                    Branch <?= htmlspecialchars($branch['Branch_ID']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <select name="banker_ssn" required>
-                                            <option value="">-- Banker --</option>
-                                            <?php foreach ($bankers as $banker): ?>
-                                                <?php $selected = ($banker['SSN'] == $_SESSION['banker_ssn']) ? 'selected' : ''; ?>
-                                                <option value="<?= htmlspecialchars($banker['SSN']) ?>" <?= $selected ?>>
-                                                    <?= htmlspecialchars($banker['SSN'] . ' (' . $banker['email'] . ')') ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-
-                                        <select name="account_type" required>
-                                            <option value="CHECKING">Checking ($500 Overdraft)</option>
-                                            <option value="SAVINGS">Savings (3.25% Rate)</option>
-                                            <option value="MONEY_MARKET">Money Market</option>
-                                        </select>
-
-                                        <input type="number" name="initial_deposit" step="0.01" min="0" value="0.00" placeholder="Deposit ($)" style="width: 110px;">
-
-                                        <button type="submit" class="btn btn-banker btn-sm">Approve</button>
-                                    </form>
+                                    <?= htmlspecialchars($acc['First_Name'] . ' ' . $acc['L_Name']) ?><br>
+                                    <small style="color:#64748b;"><?= htmlspecialchars($acc['Customer_Email']) ?></small>
+                                </td>
+                                <td><?= htmlspecialchars($acc['Customer_SSN']) ?></td>
+                                <td>Branch <?= htmlspecialchars($acc['Branch_ID']) ?></td>
+                                <td><?= htmlspecialchars($acc['Banker_SSN']) ?></td>
+                                <td>
+                                    <strong>
+                                        $<?= number_format((float)($isLoan ? $acc['Loan_Amount'] : $acc['Amount']), 2) ?>
+                                    </strong>
+                                </td>
+                                <td>
+                                    <?php if ($isLoan): ?>
+                                        Rate: <?= htmlspecialchars($acc['Fixed_Rate'] ?? '0') ?>% | Payment: $<?= number_format((float)($acc['Loan_Repayment'] ?? 0), 2) ?>
+                                    <?php elseif ($acc['Fixed_Rate'] !== null): ?>
+                                        <?= htmlspecialchars($acc['Fixed_Rate']) ?>% APY
+                                    <?php elseif ($acc['Overdraft'] !== null): ?>
+                                        Overdraft: $<?= number_format((float)$acc['Overdraft'], 2) ?>
+                                    <?php else: ?>
+                                        —
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+        <?php endif; ?>
+    </div>
+    <a href="complete_registration.php?logout=1" class="btn btn-sm" style="background: #dc2626; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 6px; font-weight: 600;">Log Out</a>
+
+</body>
+</html>
+
+
+
