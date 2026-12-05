@@ -43,6 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <input type="password" name="password" placeholder="Password" required><br><br>
         <button type="submit">Log In as Banker</button>
     </form>
-    <p><a href="login.php">Back to Customer Login</a></p>
+    <p><a href="index.php">Back to Login</a></p>
 </body>
 </html>

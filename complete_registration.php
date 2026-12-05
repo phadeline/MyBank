@@ -8,7 +8,7 @@ session_start();
 if (isset($_GET['logout'])) {
     $_SESSION = [];
     session_destroy();
-    header('Location: banker_login.php');
+    header('Location: index.php');
     exit;
 }
 
