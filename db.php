@@ -1,6 +1,6 @@
 <?php
 $host = 'localhost';
-$db   = 'BANK'; // Update to match your phpMyAdmin database name
+$db   = 'BANK'; 
 $user = 'root';
 $pass = '';
 
