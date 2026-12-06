@@ -24,20 +24,6 @@ Customers can apply for an account, log in once a banker approves them, open new
 - **Pending registrations:** for each applicant, choose a branch, an assigned banker and an initial account type, enter an opening deposit, and approve. Approving moves the applicant into `Customers`, opens their first account, records the opening deposit, and removes them from the pending queue.
 - **All accounts:** a table of every account in the bank with its owner, branch, assigned banker, balance and terms.
 
-### Account rules
-| Account type   | Terms                     |
-|----------------|---------------------------|
-| `CHECKING`     | $500.00 overdraft limit   |
-| `SAVINGS`      | 3.25% APY                 |
-| `MONEY_MARKET` | 4.10% APY                 |
-| `LOAN`         | Read-only in the app: shows loan amount, rate and monthly repayment. You cannot deposit into, withdraw from, or transfer to or from a loan. |
-
-- Withdrawals and transfers may not exceed the balance plus the overdraft limit.
-- Account numbers count up from the highest existing number (starting at 1001).
-- Transaction codes are generated in sequence: `TX0001`, `TX0002`, …
-- A transfer writes two transactions: a `WITHDRAWAL` on the source account and a `DEPOSIT` on the destination account.
-- Every money movement runs inside a database transaction and locks the rows it changes (`SELECT ... FOR UPDATE`).
-
 ---
 
 ## Tech stack
